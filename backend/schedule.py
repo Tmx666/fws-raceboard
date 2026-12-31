@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """Between sessions: calendar, standings, results and track history.
 
 Jolpica (api.jolpi.ca) carries on the old Ergast API: free, no key, updated a
@@ -6,9 +7,11 @@ The race weekend forecast comes from Open-Meteo, also free and keyless.
 """
 
 import asyncio
+import json
 import logging
 import time
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 
@@ -59,6 +62,29 @@ _data = {"next": None, "drivers": [], "teams": [], "last": None, "quali": None, 
          "forecast": None, "updated": 0.0, "error": None}
 
 
+KEPT = Path(__file__).resolve().parent.parent / "data" / "schedule.json"
+
+
+def _load():
+    """The last good answers, so a restart never leaves the board empty."""
+    try:
+        kept = json.loads(KEPT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if isinstance(kept, dict):
+        _data.update({k: v for k, v in kept.items() if k in _data})
+
+
+def _save():
+    try:
+        KEPT.parent.mkdir(parents=True, exist_ok=True)
+        tmp = KEPT.with_suffix(".tmp")
+        tmp.write_text(json.dumps(_data), encoding="utf-8")
+        tmp.replace(KEPT)
+    except OSError as e:
+        log.warning("not kept: %s", e)
+
+
 def snapshot():
     return _data
 
@@ -88,8 +114,11 @@ def _colour(cid):
 
 
 async def _get(c, path):
-    await asyncio.sleep(0.4)   # Jolpica allows four requests a second
-    r = await c.get(f"{config.JOLPICA}/{path}")
+    for wait in (0.4, 10, 30):   # Jolpica allows four requests a second
+        await asyncio.sleep(wait)
+        r = await c.get(f"{config.JOLPICA}/{path}")
+        if r.status_code != 429:
+            break
     r.raise_for_status()
     return r.json()["MRData"]
 
@@ -195,6 +224,7 @@ async def refresh(c):
         }
     _data["updated"] = time.time()
     _data["error"] = None
+    _save()
 
 
 def _pos(x):
@@ -298,7 +328,8 @@ def _result_text(x, full=0):
 
 
 async def run():
-    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": "RaceBoard"}) as c:
+    _load()
+    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": "fws-raceboard (https://github.com/Tmx666/fws-raceboard)"}) as c:
         while True:
             try:
                 await refresh(c)

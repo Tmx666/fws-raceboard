@@ -1,15 +1,20 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 import asyncio
+import gzip
 import hashlib
+import json
 import logging
+import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import board, circuits, config, history, indycar, lore, motogp, schedule
+from . import board, circuits, config, heat, history, indycar, lore, motogp, openf1, schedule
 from .alerts import Alerts
 from .livetiming import Feed
 
@@ -56,7 +61,7 @@ def _build_id():
     A Chromecast loads the page once and keeps it for months; without this a
     change would never reach the screen.
     """
-    h = hashlib.sha1()
+    h = hashlib.sha256()
     for p in sorted(FRONTEND_DIR.glob("*")):
         if p.is_file():
             h.update(p.name.encode())
@@ -70,14 +75,28 @@ BUILD = _build_id()
 @asynccontextmanager
 async def lifespan(app):
     tasks = [asyncio.create_task(feed.run()), asyncio.create_task(schedule.run()),
-             asyncio.create_task(motogp.run()), asyncio.create_task(indycar.run())]
+             asyncio.create_task(motogp.run()), asyncio.create_task(indycar.run()),
+             asyncio.create_task(openf1.run()), asyncio.create_task(heat.run())]
     yield
     for t in tasks:
         t.cancel()
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+# Everything the page uses comes from here. There is no frame-ancestors rule:
+# some ways of casting to a TV show the board in a frame, and there is nothing
+# on it to click.
+SECURITY = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+                               "connect-src 'self'; base-uri 'none'; form-action 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 @app.middleware("http")
@@ -90,11 +109,46 @@ async def revalidate(request, call_next):
     """
     response = await call_next(request)
     response.headers.setdefault("Cache-Control", "no-cache")
+    response.headers.update(SECURITY)
     return response
 
 
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+class Snapshot:
+    """The board, built and compressed once a second however many are watching."""
+
+    MAX_AGE_S = 0.9
+
+    def __init__(self, build):
+        self._build = build
+        self._lock = threading.Lock()
+        self._at = float("-inf")
+        self._body = self._zipped = b""
+
+    def get(self):
+        with self._lock:
+            if time.monotonic() - self._at >= self.MAX_AGE_S:
+                self._body = json.dumps(self._build(), separators=(",", ":")).encode()
+                self._zipped = gzip.compress(self._body, 5)
+                self._at = time.monotonic()
+            return self._body, self._zipped
+
+
 @app.get("/api/board")
-def api_board():
+def api_board(request: Request):
+    body, zipped = snapshot.get()
+    headers = {"Cache-Control": "public, max-age=1", "Vary": "Accept-Encoding"}
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        headers["Content-Encoding"] = "gzip"
+        body = zipped
+    return Response(body, media_type="application/json", headers=headers)
+
+
+def build_board():
     mode = board.mode_for(feed)
     sched = schedule.snapshot()
     nxt = sched.get("next")
@@ -136,7 +190,6 @@ def api_board():
             "connected": feed.connected,
             "replay": feed.replay,
             "age_s": None if age is None else round(age, 1),
-            "error": feed.last_error,
             "delay_s": config.DELAY_S,
         },
         "timing": timing,
@@ -157,9 +210,12 @@ def api_board():
             "today": lore.on_this_day(today),
             "motogp": moto,
             "indycar": indy,
-            "error": sched.get("error"),
+            "heat": heat.for_circuit(nxt["circuitId"]) if nxt and nxt.get("circuitId") else None,
+            "stats": openf1.stats(),
         },
     }
 
+
+snapshot = Snapshot(build_board)
 
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

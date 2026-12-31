@@ -1,5 +1,7 @@
 /*
  * RaceBoard: a virtual LED matrix timing board.
+ * Changed by FWS from github.com/gonzalu/RaceBoard (Apache 2.0): the title,
+ * heat and stats pages, and the race control alert.
  *
  * A framebuffer of individually addressed LEDs, text drawn from the Adafruit
  * GFX 5x7 bitmap font, and every lit LED painted as a physical dot. No styled
@@ -504,15 +506,17 @@ function idlePages(idle) {
 }
 
 function allPages(idle) {
-  const pages = [];
+  const pages = ['title'];
   if (idle.next) pages.push('next');
   if (idle.next && (idle.track || idle.forecast || idle.map)) pages.push('track');
+  if (idle.next && idle.heat) pages.push('heat');
   if (idle.next && idle.facts) pages.push('facts');
   if (idle.sprint && idle.sprint.length) pages.push('sprint');
   if (idle.quali && idle.quali.length) pages.push('quali');
   if (idle.drivers.length) pages.push('drivers');
   if (idle.teams.length) pages.push('teams');
   if (idle.last) pages.push('last');
+  if (idle.stats) pages.push('stats');
   const m = idle.motogp;
   if (m && m.next) pages.push('moto_next');
   if (m && m.standings && m.standings.length) pages.push('moto_riders');
@@ -1037,9 +1041,11 @@ function buildStoryFrame(idle) {
 function buildIdleFrame(idle, pageIdx) {
   clear();
   const pages = idlePages(idle);
-  if (!pages.length) return buildMessageFrame(['RACEBOARD', 'waiting for data']);
   const page = pages[pageIdx % pages.length];
-  if (page === 'next') buildNextFrame(idle.next);
+  if (page === 'title') buildTitleFrame();
+  else if (page === 'heat') buildHeatFrame(idle);
+  else if (page === 'stats') buildStatsFrame(idle.stats);
+  else if (page === 'next') buildNextFrame(idle.next);
   else if (page === 'drivers') buildDriversFrame(idle);
   else if (page === 'teams') buildTeamsFrame(idle);
   else if (page === 'track') buildTrackFrame(idle);
@@ -1055,6 +1061,76 @@ function buildIdleFrame(idle, pageIdx) {
   else if (page === 'indy_drivers') drawStandings('INDYCAR STANDINGS', idle.indycar.standings_round, idle.indycar.standings);
   else if (page === 'indy_last') drawResult(`INDYCAR ${idle.indycar.result.name}`, idle.indycar.result.rows);
   else buildLastFrame(idle);
+}
+
+/* ---------- title, heat map and race numbers ---------- */
+
+function buildTitleFrame() {
+  drawCentered(48, 'RACEBOARD', C.white, 4);
+  for (let x = 20; x < W - 20; x++) fillRect(x, 86, 1, 2, heatColour((x - 20) / (W - 41)));
+  drawCentered(102, 'POWERED BY FWS CLOUD', C.dim);
+}
+
+// slow to fast: blue, cyan, green, yellow, red
+const HEAT = [[32, 64, 255], [0, 200, 255], [43, 217, 74], [255, 212, 0], [255, 42, 31]];
+function heatColour(f) {
+  const p = Math.max(0, Math.min(1, f)) * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(p));
+  const c = HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * (p - i)));
+  return (c[0] << 16) | (c[1] << 8) | c[2];
+}
+
+// The next track, coloured by how fast the fastest qualifying lap went
+function buildHeatFrame(idle) {
+  const m = idle.heat, n = idle.next;
+  drawText(0, 1, fit(n.name.toUpperCase().replace(' GRAND PRIX', ' GP'), 26), C.text);
+  drawRight(W - 1, 1, 'SPEED HEAT MAP', C.dim);
+  hLine(12, C.faint);
+  const bw = 170, bh = 126, k = Math.min((bw - 12) / m.w, (bh - 10) / m.h);
+  const ox = 5 + Math.round((bw - 5 - m.w * k) / 2), oy = 16 + Math.round((bh - m.h * k) / 2);
+  const at = p => [ox + p[0] * k, oy + p[1] * k];
+  const range = (m.max - m.min) || 1;
+  let slow = m.points[0], fast = m.points[0];
+  m.points.forEach((p, i) => {
+    const a = at(p), b = at(m.points[(i + 1) % m.points.length]);
+    drawLineSeg(a[0], a[1], b[0], b[1], heatColour((p[2] - m.min) / range), true);
+    if (p[2] < slow[2]) slow = p;
+    if (p[2] > fast[2]) fast = p;
+  });
+  for (const p of [slow, fast]) {          // ring the slowest corner and the fastest point
+    const c = at(p).map(Math.round);
+    for (let i = -3; i <= 4; i++) {
+      setPx(c[0] + i, c[1] - 3, C.white); setPx(c[0] + i, c[1] + 4, C.white);
+      setPx(c[0] - 3, c[1] + i, C.white); setPx(c[0] + 4, c[1] + i, C.white);
+    }
+  }
+  const x = 178;
+  drawText(x, 20, `${m.year} QUALI`, C.dim);
+  drawText(x, 31, m.code, hex(m.colour), 2);
+  drawText(x, 50, m.time, C.purple);
+  drawText(x, 68, 'FASTEST', C.dim);
+  drawText(x, 78, `${m.max} KM/H`, C.red);
+  drawText(x, 92, 'SLOWEST', C.dim);
+  drawText(x, 102, `${m.min} KM/H`, 0x00c8ff);
+  for (let i = 0; i < 72; i++) fillRect(x + i, 122, 1, 6, heatColour(i / 71));
+  drawText(x, 132, 'SLOW', C.dim);
+  drawRight(x + 71, 132, 'FAST', C.dim);
+}
+
+function buildStatsFrame(s) {
+  drawText(0, 1, fit(s.name, 26), C.text);
+  drawRight(W - 1, 1, 'IN NUMBERS', C.dim);
+  hLine(21, C.faint);
+  [['PIT STOPS', s.stops, 'S'], ['OVERTAKES', s.passes, ''], ['TOP KM/H', s.speeds, '']].forEach((col, k) => {
+    const x = k * 88;
+    drawText(x, 26, col[0], C.amber);
+    col[1].forEach((r, i) => {
+      const y = 39 + i * 10;
+      favStrip(r.code, x + 3, y - 1, 72, 9);
+      fillRect(x, y, 2, 7, hex(r.colour));
+      drawText(x + 6, y, r.code, C.text);
+      drawRight(x + 72, y, r.value + col[2], i === 0 ? C.purple : C.dim);
+    });
+  });
 }
 
 function buildMessageFrame(lines) {
@@ -1123,6 +1199,11 @@ function buildAlertFrame(e) {
     const top = f.lines.length === 1 ? 52 : 38;
     f.lines.forEach((l, i) => drawCentered(top + i * 32, l, f.colour, 3));
     if (f.note) drawCentered(98, f.note, C.text);
+  } else if (e.kind === 'control') {
+    edgeBands(20, 0, (y, h) => fillRect(0, y, W, h, C.red));
+    drawCentered(3, 'RACE CONTROL', C.black, 2);
+    const lines = wrapText(e.text, 20).slice(0, 5);
+    lines.forEach((l, i) => drawCentered(30 + Math.round((5 - lines.length) * 10) + i * 20, l, C.text, 2));
   } else if (e.kind === 'chequered') {
     edgeBands(24, 24, chequer);
     drawCentered(36, 'CHEQUERED FLAG', C.text, 2);
@@ -1208,7 +1289,9 @@ function tick() {
   if (now - lastField >= CFG.FIELD_MS) { fieldIdx++; lastField = now; }
   const pages = data && data.mode === 'idle' && data.idle ? idlePages(data.idle) : [];
   const hold = pages[pageIdx % (pages.length || 1)] === 'story' ? 2 : 1;   // a paragraph takes longer to read
-  if (now - lastPage >= option('page_s', 12) * 1000 * hold) { pageIdx++; lastPage = now; }
+  if (now - lastPage >= option('page_s', 12) * 1000 * hold) {
+    pageIdx++; lastPage = now;
+  }
   if (now - lastRc >= CFG.RC_MS) { rcIdx++; lastRc = now; }
   paint();
 }

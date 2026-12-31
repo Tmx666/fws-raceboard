@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """Track outlines for the track page.
 
 The outline and its orientation come from F1's own track positions, as
@@ -81,14 +82,14 @@ def _fit(coords):
     return [[round((x - x0) / span, 4), round((y - y0) / span, 4)] for x, y in rot], round(w / span, 4), round(h / span, 4)
 
 
-def _f1_file(circuit_id):
+def f1_file(circuit_id):
     key = F1_KEYS.get(circuit_id)
     return CACHE / f"{key}.json" if key else None
 
 
 async def refresh(c, circuit_id):
     """Fetch F1's outline for this circuit unless the kept copy is recent."""
-    path = _f1_file(circuit_id)
+    path = f1_file(circuit_id)
     if not path or (path.exists() and time.time() - path.stat().st_mtime < MAX_AGE_S):
         return
     r = await c.get(f"{MULTIVIEWER}/{F1_KEYS[circuit_id]}/{time.gmtime().tm_year}")
@@ -106,7 +107,7 @@ async def refresh(c, circuit_id):
 @lru_cache(maxsize=32)
 def _f1_outline(circuit_id):
     """F1's outline, turned the way F1 TV shows it, or None if not kept."""
-    path = _f1_file(circuit_id)
+    path = f1_file(circuit_id)
     try:
         d = json.loads(path.read_text(encoding="utf-8"))
     except (AttributeError, OSError, ValueError):

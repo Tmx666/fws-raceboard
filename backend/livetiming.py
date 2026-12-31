@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """F1 live timing: the same feed the timing page on formula1.com is drawn from.
 
 It's a SignalR Core hub at livetiming.formula1.com/signalrcore. On subscribe the
@@ -132,7 +133,7 @@ class Feed:
             self.state[topic] = merge(self.state.get(topic), data)
 
     def _queue(self, topic, data):
-        if not self.state or config.DELAY_S <= 0:
+        if not self.state or (config.DELAY_S <= 0 and not self.pending):
             self._apply(topic, data)
         else:
             self.pending.append((time.monotonic(), topic, data))

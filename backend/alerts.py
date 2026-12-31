@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """Moments worth the whole screen: overtakes, battles, flags, the chequered flag.
 
 Each poll hands over the timing board it just built; comparing it with the
@@ -10,6 +11,7 @@ a safety car, on the opening lap, or in a burst (a reconnect, say) where many
 places change at once. A missed pass is better than a false one.
 """
 
+import re
 import threading
 import time
 from collections import deque
@@ -24,6 +26,7 @@ TOP = 10              # overtakes and battles only for these places
 BATTLE_GAP = 1.0      # seconds
 BATTLE_COOLDOWN = 10  # laps before the same pair is called again
 CAUTION = {"4", "5", "6", "7"}
+PENALTY = re.compile(r"\b(PENALTY FOR CAR|DRIVE THROUGH|STOP/GO|STOP AND GO|DISQUALIFIED)")
 FLAGS = {"4": "sc", "5": "red", "6": "vsc"}
 
 
@@ -50,6 +53,7 @@ class Alerts:
         self._pitted = {}
         self._battle = {}
         self._called = {}
+        self._messages = set()
 
     def _emit(self, kind, **data):
         if kind not in config.ALERTS:
@@ -74,11 +78,21 @@ class Alerts:
                 self._reset(key)
             else:
                 self._compare(t, now)
+            self._messages.update(self._ids(t))
             self._rows = {r["num"]: r for r in t["rows"]}
             self._track = t["track"].get("code")
             self._status = t["status"]
 
+    @staticmethod
+    def _ids(t):
+        return {(m.get("utc"), m.get("text")): m for m in t.get("race_control") or []}
+
     def _compare(self, t, now):
+        for key, m in self._ids(t).items():
+            text = (m.get("text") or "").upper()
+            if key not in self._messages and PENALTY.search(text) and "SERVED" not in text:
+                self._emit("control", text=re.sub(r"^FIA STEWARDS: ", "", text))
+
         rows = {r["num"]: r for r in t["rows"]}
         for r in rows.values():
             if r["in_pit"] or r["pit_out"]:

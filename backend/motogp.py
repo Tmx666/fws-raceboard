@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """MotoGP: a timing tower during MotoGP sessions, and its pages between them.
 
 Everything comes from MotoGP's own public API (api.motogp.pulselive.com),
@@ -30,7 +31,7 @@ log = logging.getLogger("raceboard.motogp")
 
 API = "https://api.motogp.pulselive.com/motogp/v1"
 STANDINGS = "https://api.motogp.pulselive.com/motogp/v2/results/world-standings"
-HEADERS = {"User-Agent": "RaceBoard (https://github.com/gonzalu/RaceBoard)"}
+HEADERS = {"User-Agent": "fws-raceboard (https://github.com/Tmx666/fws-raceboard)"}
 DATA = Path(__file__).resolve().parent.parent / "data"
 CACHE = DATA / "motogp.json"
 RECORD_DIR = DATA / "recordings"
@@ -454,7 +455,7 @@ def timing(now=None):
     is_race = kind == "Race"
 
     rows = []
-    for i, r in enumerate(riders):
+    for r in riders:
         pos = r.get("pos")
         # CL: classified, NS: not started yet. Anything else is a rider out of
         # it: in Valencia's race a crash showed NC (in the box), then RT.

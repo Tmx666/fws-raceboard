@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """IndyCar: a timing tower during IndyCar sessions, and its pages around a race.
 
 Two free sources, no key, no login:
@@ -36,7 +37,7 @@ TIMING = f"{BLOB}/timingscoring-ris.json"
 DRIVERS = f"{BLOB}/driversfeed.json"
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/racing/irl/scoreboard"
 ESPN_STANDINGS = "https://site.web.api.espn.com/apis/v2/sports/racing/irl/standings"
-HEADERS = {"User-Agent": "RaceBoard (https://github.com/gonzalu/RaceBoard)"}
+HEADERS = {"User-Agent": "fws-raceboard (https://github.com/Tmx666/fws-raceboard)"}
 DATA = Path(__file__).resolve().parent.parent / "data"
 CACHE = DATA / "indycar.json"
 RECORD_DIR = DATA / "recordings"

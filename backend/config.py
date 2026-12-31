@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """Settings, all from the environment (see raceboard.env.example)."""
 
 import os
@@ -46,8 +47,8 @@ def _on(name, default="1"):
 MOTOGP = _on("RACEBOARD_MOTOGP")
 
 # Team logos in front of each car on the timing tower; 0 shows the team's
-# colour bar instead.
-LOGOS = _on("RACEBOARD_LOGOS")
+# colour bar instead. Off unless asked for: the logos are the teams' trademarks.
+LOGOS = _on("RACEBOARD_LOGOS", "0")
 
 # Play a MotoGP recording (data/recordings/*_MotoGP_*.jsonl) instead of its
 # live feed, at RACEBOARD_REPLAY_SPEED.
@@ -65,8 +66,8 @@ LIVE_BASE ="https://livetiming.formula1.com"
 JOLPICA = "https://api.jolpi.ca/ergast/f1"
 
 # Full-screen alerts during a session, any of: overtake, battle, flag,
-# chequered. "none" turns them all off.
-_ALERT_KINDS = ("overtake", "battle", "flag", "chequered")
+# control (penalties), chequered. "none" turns them all off.
+_ALERT_KINDS = ("overtake", "battle", "flag", "control", "chequered")
 _alerts = os.environ.get("RACEBOARD_ALERTS", "all").strip().lower()
 ALERTS = (set(_ALERT_KINDS) if _alerts in ("", "all") else
           set() if _alerts in ("none", "0", "off") else

@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """The "on this day" pages: what happened in F1 on today's date.
 
 Built from Jolpica, on top of the winners list in history.py:
@@ -32,7 +33,7 @@ log = logging.getLogger("raceboard.lore")
 
 CACHE = Path(__file__).resolve().parent.parent / "data" / "lore.json"
 WIKI = "https://en.wikipedia.org/api/rest_v1/page/summary/"
-WIKI_HEADERS = {"User-Agent": "RaceBoard (https://github.com/gonzalu/RaceBoard)"}
+WIKI_HEADERS = {"User-Agent": "fws-raceboard (https://github.com/Tmx666/fws-raceboard)"}
 FIRST_TITLE_SEASON = 1991
 DRIVERS_MAX_AGE_S = 30 * 24 * 3600
 PAUSE_S = 1.2      # between Jolpica requests: its limit is 4 a second, 500 an hour

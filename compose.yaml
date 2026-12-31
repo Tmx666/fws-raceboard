@@ -1,0 +1,18 @@
+services:
+  raceboard:
+    build: .
+    # This machine only. Put a TLS reverse proxy in front before going wider.
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      RACEBOARD_TZ: Europe/London
+      RACEBOARD_RECORD: "0"
+    volumes: ["data:/app/data"]
+    tmpfs: [/tmp]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 128
+    restart: unless-stopped
+volumes:
+  data:

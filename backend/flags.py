@@ -1,3 +1,4 @@
+# Modified by FWS from github.com/gonzalu/RaceBoard (Apache 2.0).
 """Which flag goes with a driver's nationality or a circuit's country.
 
 Jolpica gives nationalities as adjectives ("British") and countries as names
@@ -24,7 +25,7 @@ COUNTRY = {
     "Switzerland": "ch", "Turkey": "tr", "UAE": "ae", "United Arab Emirates": "ae", "UK": "gb",
     "United Kingdom": "gb", "USA": "us", "United States": "us", "Argentina": "ar",
     "New Zealand": "nz", "Denmark": "dk", "Colombia": "co", "Ireland": "ie", "Finland": "fi",
-    "Poland": "pl", "Thailand": "th", "Indonesia": "id", "Belgium": "be", "Czech Republic": "cz",
+    "Poland": "pl", "Thailand": "th", "Indonesia": "id", "Czech Republic": "cz",
     "Czechia": "cz", "Israel": "il", "Great Britain": "gb", "England": "gb",
 }
 
